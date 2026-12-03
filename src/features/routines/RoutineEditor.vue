@@ -10,7 +10,7 @@ const emit = defineEmits(['close'])
 const name = ref(props.routine?.name ?? '')
 const days = reactive(weekdays.map((label, i) => {
   const stored = props.routine?.days.find(day => day.weekday === i)
-  return stored ? { ...structuredClone(stored), enabled: true }
+  return stored ? { ...stored, exercises: stored.exercises.map(exercise => ({ ...exercise })), enabled: true }
     : { weekday: i, name: label, enabled: false, exercises: [] }
 }))
 const error = ref('')
