@@ -19,7 +19,10 @@ function serialized(operation) {
 
 async function current() {
   const stored = await database.getItem(key)
-  return stored === null ? null : validateState(stored)
+  if (stored === null) return null
+  const saved = validateState(stored)
+  if (stored?.version !== saved.version) await database.setItem(key, saved)
+  return saved
 }
 
 export function loadState() {

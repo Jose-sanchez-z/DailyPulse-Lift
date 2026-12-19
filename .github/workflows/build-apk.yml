@@ -2,7 +2,8 @@ name: Build Android APK
 
 on:
   push:
-  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -31,11 +32,24 @@ jobs:
           set -o pipefail
           # Capacitor 7's Android Gradle Plugin also defaults to Build-Tools 34.
           "$sdkmanager" "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0"
-      - run: npm ci || npm install
-      - run: npm test
-      - run: npm run build
-      - run: npx cap add android || true
-      - run: npx cap sync android
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Build web app
+        run: npm run build
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Add notification permission to Android manifest
+        shell: bash
+        run: |
+          manifest="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.POST_NOTIFICATIONS" "$manifest"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application|' "$manifest"
+          fi
+          grep -q "android.permission.POST_NOTIFICATIONS" "$manifest"
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
       - name: Assemble debug APK
         working-directory: android
         run: |

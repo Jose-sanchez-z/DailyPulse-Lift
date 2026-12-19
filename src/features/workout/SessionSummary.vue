@@ -1,9 +1,16 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { ArrowLeft, Check, Clock3, Dumbbell, Trophy } from 'lucide-vue-next'
-import { clock, describeSet, modes, number, recordLabels, statuses } from '../../domain/workout.js'
+import { AlertTriangle, ArrowLeft, Check, Clock3, Dumbbell, Trophy } from 'lucide-vue-next'
+import {
+  clock, describeSet, modes, number, recordLabels, relativeStrength, round, statuses, usesLoad,
+} from '../../domain/workout.js'
 
-const props = defineProps({ session: Object, summary: Object, saveNotes: Function, justFinished: Boolean })
+const props = defineProps({
+  session: Object, summary: Object, saveNotes: Function, justFinished: Boolean,
+  stagnation: { type: Map, default: () => new Map() },
+  levelAdvice: { type: Map, default: () => new Map() },
+  bodyweight: { type: Number, default: null },
+})
 const emit = defineEmits(['close'])
 const notes = ref(props.session.notes)
 const saving = ref(false)
@@ -14,6 +21,18 @@ const counts = computed(() => Object.keys(statuses).map(status => ({
 })))
 const date = computed(() => new Date(props.session.startedAt).toLocaleDateString('es-CO', { dateStyle: 'long' }))
 const marks = computed(() => props.summary.exercises.flatMap(item => item.marks.map(mark => ({ ...mark, item }))))
+const hasLoad = computed(() => props.summary.exercises.some(item => usesLoad(item.mode)))
+const loadVolume = computed(() => round((props.summary.totals.weight ?? 0) + (props.summary.totals.lastre ?? 0) + (props.summary.totals.assisted ?? 0)))
+const warnings = computed(() => props.summary.exercises.map(item => ({
+  item,
+  stagnation: props.stagnation?.get(item.key),
+  advice: props.levelAdvice?.get(item.key),
+})).filter(entry => entry.stagnation || entry.advice))
+
+function relativeFor(item) {
+  if (!usesLoad(item.mode) || !props.bodyweight) return null
+  return relativeStrength(item.stats.best, props.bodyweight)
+}
 
 async function submit() {
   if (saving.value) return
@@ -45,14 +64,26 @@ defineExpose({ flushNotes })
     </div>
     <div class="summary-stats">
       <div class="panel"><Clock3 :size="20" /><strong>{{ duration }}</strong><span>Duración</span></div>
-      <div v-if="summary.exercises.some(item => item.mode === 'weight')" class="panel"><Dumbbell :size="20" />
-        <strong>{{ number.format(summary.totals.weight) }} kg</strong><span>Volumen total</span></div>
+      <div v-if="hasLoad" class="panel"><Dumbbell :size="20" />
+        <strong>{{ number.format(loadVolume) }} kg</strong><span>Volumen total</span></div>
       <div v-if="summary.exercises.some(item => item.mode === 'reps')" class="panel"><strong>{{ number.format(summary.totals.reps) }}</strong><span>Reps de calistenia</span></div>
       <div v-if="summary.exercises.some(item => item.mode === 'time')" class="panel"><strong>{{ number.format(summary.totals.time) }} s</strong><span>Tiempo registrado</span></div>
     </div>
     <div class="badges summary-counts">
       <span v-for="{ status, count } in counts" :key="status" class="badge" :class="status">{{ statuses[status] }} · {{ count }}</span>
     </div>
+    <section v-if="warnings.length" class="panel summary-panel">
+      <h2><AlertTriangle :size="21" /> Avisos</h2>
+      <ul class="detail-list">
+        <li v-for="{ item, stagnation, advice } in warnings" :key="'w-' + item.key">
+          <div>
+            <strong>{{ item.name }}</strong>
+            <small v-if="advice">{{ advice.message }}</small>
+            <small v-if="stagnation">{{ stagnation.label }} (3 sesiones sin progreso)</small>
+          </div>
+        </li>
+      </ul>
+    </section>
     <section v-if="marks.length" class="panel summary-panel">
       <h2><Trophy :size="21" /> Récords de la sesión</h2>
       <ul class="detail-list">
@@ -66,7 +97,11 @@ defineExpose({ flushNotes })
       <h2>Ejercicios</h2>
       <ul class="detail-list">
         <li v-for="item in summary.exercises" :key="item.key">
-          <div><strong>{{ item.name }}</strong><small>{{ item.sets.map(set => describeSet(set, item.mode)).join(' · ') }}</small></div>
+          <div>
+            <strong>{{ item.name }}</strong>
+            <small>{{ item.sets.map(set => describeSet(set, item.mode)).join(' · ') }}</small>
+            <small v-if="relativeFor(item)">Fuerza relativa: {{ number.format(relativeFor(item)) }} × peso corporal</small>
+          </div>
           <span class="badge" :class="item.status">{{ statuses[item.status] }}</span>
         </li>
       </ul>

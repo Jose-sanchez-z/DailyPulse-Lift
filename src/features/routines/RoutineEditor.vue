@@ -2,7 +2,8 @@
 import { computed, reactive, ref } from 'vue'
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Plus, Trash2 } from 'lucide-vue-next'
 import { weekdays } from '../../domain/calendar.js'
-import { exerciseKey, id, modes } from '../../domain/workout.js'
+import { chains } from '../../domain/calisthenics.js'
+import { exerciseKey, id, modes, muscleGroups } from '../../domain/workout.js'
 import { makeExercise } from '../../data/seed.js'
 
 const props = defineProps({ routine: Object, routines: Array, sessions: Array, persist: Function })
@@ -35,11 +36,29 @@ function move(exercises, from, to) {
 function reuse(exercise, key) {
   if (!key) {
     exercise.exerciseId = id()
+    exercise.progressionId = null
+    exercise.level = 0
     return
   }
   const existing = library.value.find(item => exerciseKey(item) === key)
   exercise.exerciseId = existing.exerciseId
   exercise.name = existing.name
+  exercise.muscleGroup = existing.muscleGroup ?? exercise.muscleGroup
+  exercise.progressionId = existing.progressionId ?? null
+  exercise.level = existing.level ?? 0
+}
+
+function setLevel(exercise, index) {
+  const chain = chains[exercise.progressionId]
+  const variant = chain?.levels[index]
+  if (!variant) return
+  const mode = variant.mode ?? 'reps'
+  exercise.level = index
+  exercise.name = variant.name
+  exercise.mode = mode
+  exercise.target = variant.target ?? chain.target
+  if (variant.muscleGroup) exercise.muscleGroup = variant.muscleGroup
+  exercise.exerciseId = `cal-${chain.id}-${index}-${mode}`
 }
 
 async function submit() {
@@ -88,10 +107,19 @@ async function submit() {
                 @click="day.exercises.splice(index, 1)"><Trash2 :size="18" /></button>
             </div>
             <label>Nombre del ejercicio<input v-model="exercise.name" required maxlength="120" placeholder="Ej. Remo con mancuerna"></label>
-            <div class="form-grid two-columns">
-              <label>Modalidad<select v-model="exercise.mode">
+            <div class="form-grid">
+              <label>Modalidad<select v-model="exercise.mode" :disabled="Boolean(exercise.progressionId)">
                 <option v-for="(mode, key) in modes" :key="key" :value="key">{{ mode.label }}</option>
               </select></label>
+              <label>Grupo muscular<select v-model="exercise.muscleGroup">
+                <option v-for="group in muscleGroups" :key="group" :value="group">{{ group }}</option>
+              </select></label>
+              <label v-if="exercise.progressionId && chains[exercise.progressionId]" class="progression-select">Nivel de progresión
+                <select :value="exercise.level" @change="setLevel(exercise, Number($event.target.value))">
+                  <option v-for="(variant, levelIndex) in chains[exercise.progressionId].levels" :key="levelIndex"
+                    :value="levelIndex">{{ levelIndex + 1 }}. {{ variant.name }}</option>
+                </select>
+              </label>
               <label>Historial<select :value="library.some(item => exerciseKey(item) === exerciseKey(exercise)) ? exerciseKey(exercise) : ''"
                 @change="reuse(exercise, $event.target.value)">
                 <option value="">Historial independiente</option>

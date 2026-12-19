@@ -1,16 +1,25 @@
 <script setup>
 import { ref } from 'vue'
-import { CalendarDays, Dumbbell, Pencil, Play, Plus, Trash2 } from 'lucide-vue-next'
+import { CalendarDays, Copy, Dumbbell, Pencil, Play, Plus, Trash2 } from 'lucide-vue-next'
 import { weekdays } from '../../domain/calendar.js'
+import { calisthenicsTemplates, copyTemplate } from '../../domain/calisthenics.js'
 import RoutineEditor from './RoutineEditor.vue'
 
 const props = defineProps({ routines: Array, sessions: Array, saveRoutine: Function, deleteRoutine: Function })
 const emit = defineEmits(['start'])
 const editor = ref(null)
+const message = ref('')
 
 function remove(routine) {
   if (window.confirm(`¿Eliminar la rutina «${routine.name}»? Tus sesiones se conservarán.`)) {
     props.deleteRoutine(routine.id)
+  }
+}
+
+async function useTemplate(template) {
+  message.value = ''
+  if (await props.saveRoutine(copyTemplate(template))) {
+    message.value = `Plantilla «${template.name}» copiada. Ya puedes editarla en tus rutinas.`
   }
 }
 </script>
@@ -41,6 +50,29 @@ function remove(routine) {
             </button>
           </li>
         </ul>
+      </article>
+    </div>
+
+    <div class="section-heading templates-heading">
+      <div><h2>Plantillas de calistenia</h2><p>Cópialas a tus rutinas para editarlas sin tocar las tuyas.</p></div>
+    </div>
+    <p v-if="message" class="notice" role="status">{{ message }}</p>
+    <div class="template-grid">
+      <article v-for="template in calisthenicsTemplates" :key="template.id" class="panel template-card">
+        <header>
+          <div>
+            <span class="badge above">{{ template.level }}</span>
+            <h3>{{ template.name }}</h3>
+            <p>{{ template.description }}</p>
+          </div>
+        </header>
+        <ul>
+          <li v-for="day in template.days" :key="day.weekday">
+            <strong>{{ weekdays[day.weekday] }} · {{ day.name }}</strong>
+            <small>{{ day.exercises.map(item => item.name).join(' · ') }}</small>
+          </li>
+        </ul>
+        <button class="button button-outline" @click="useTemplate(template)"><Copy :size="16" /> Copiar plantilla</button>
       </article>
     </div>
   </section>

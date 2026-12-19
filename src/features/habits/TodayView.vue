@@ -2,12 +2,18 @@
 import { computed, ref } from 'vue'
 import {
   ArrowRight, BookOpen, CalendarDays, Check, Crosshair, Droplets, Dumbbell, Flame, Footprints,
-  Moon, MoreHorizontal, Plus, Salad, Zap,
+  Minus, Moon, MoreHorizontal, Plus, Salad, Zap,
 } from 'lucide-vue-next'
-import { dateKey, offsetDate, streak, weekday } from '../../domain/calendar.js'
+import { dateKey, offsetDate, weekday } from '../../domain/calendar.js'
+import {
+  averageCompliance, habitProgress, habitStats, weeklyAdherence,
+} from '../../domain/habits.js'
 import HabitEditor from './HabitEditor.vue'
 
-const props = defineProps({ habits: Array, routines: Array, date: Date, saveHabit: Function, deleteHabit: Function })
+const props = defineProps({
+  habits: Array, routines: Array, sessions: { type: Array, default: () => [] }, date: Date,
+  saveHabit: Function, deleteHabit: Function, addAmount: Function,
+})
 const emit = defineEmits(['toggle', 'start', 'routines'])
 const editor = ref(false)
 const busy = ref(false)
@@ -26,6 +32,10 @@ const week = computed(() => Array.from({ length: 7 }, (_, i) => {
     done: props.habits.some(habit => habit.dates.includes(key)),
   }
 }))
+const adherence = computed(() => weeklyAdherence(props.routines, props.sessions, props.date))
+const habitsWeek = computed(() => averageCompliance(props.habits, props.date))
+const progressOf = habit => habitProgress(habit, today.value)
+const statsOf = habit => habitStats(habit, props.date)
 
 async function submit(changes) {
   if (busy.value) return
@@ -69,18 +79,42 @@ async function remove() {
           <button class="habit-main" :aria-label="habit.name" :aria-pressed="habit.dates.includes(today)"
             @click="emit('toggle', habit.id, today)">
             <span class="habit-icon" :class="'icon-' + habit.icon"><component :is="icons[habit.icon]" :size="21" /></span>
-            <span class="habit-label"><strong>{{ habit.name }}</strong><small v-if="habit.goal">{{ habit.goal }}</small></span>
-            <span class="habit-streak" :title="'Racha de ' + streak(habit.dates, date) + ' días'">
-              <Flame :size="15" /> {{ streak(habit.dates, date) }} <span>días</span>
+            <span class="habit-label">
+              <strong>{{ habit.name }}</strong>
+              <small v-if="habit.goal">{{ habit.goal }}</small>
+              <template v-if="progressOf(habit).target > 0">
+                <span class="progress-track habit-progress-track" aria-hidden="true">
+                  <span class="progress-fill" :style="{ width: progressOf(habit).percent + '%' }"></span>
+                </span>
+                <small>{{ progressOf(habit).value }} / {{ progressOf(habit).target }} {{ progressOf(habit).unit }}</small>
+              </template>
+            </span>
+            <span class="habit-streak" :title="`Racha actual ${statsOf(habit).current} · Mejor ${statsOf(habit).best} ${statsOf(habit).unit}`">
+              <Flame :size="15" /> {{ statsOf(habit).current }} <span>{{ statsOf(habit).unit }}</span>
             </span>
             <span class="checkbox"><Check v-if="habit.dates.includes(today)" :size="16" :stroke-width="3" /></span>
           </button>
+          <span v-if="progressOf(habit).target > 0" class="habit-quantity-actions">
+            <button class="icon-button" :aria-label="'Restar a ' + habit.name"
+              @click="emit('add', habit.id, today, -progressOf(habit).step)"><Minus :size="16" /></button>
+            <button class="icon-button quantity-add" :aria-label="'Sumar a ' + habit.name"
+              @click="emit('add', habit.id, today, progressOf(habit).step)"><Plus :size="16" /></button>
+          </span>
           <button class="icon-button habit-edit" :aria-label="'Editar ' + habit.name" @click="editor = habit"><MoreHorizontal :size="19" /></button>
         </li>
       </ul>
     </section>
 
     <aside class="dashboard-aside">
+      <section class="panel week-card adherence-card">
+        <h3>Adherencia semanal</h3>
+        <p class="adherence-main">Entrenaste <strong>{{ adherence.done }}</strong> de <strong>{{ adherence.planned }}</strong> días programados</p>
+        <span class="progress-track" aria-hidden="true">
+          <span class="progress-fill" :style="{ width: adherence.percent + '%' }"></span>
+        </span>
+        <p class="adherence-sub">Hábitos esta semana: <strong>{{ habitsWeek }}%</strong></p>
+      </section>
+
       <section>
         <div class="section-heading"><div><h2>Entrenamiento</h2><p>Tu rutina programada para hoy.</p></div></div>
         <div v-for="{ routine, day } in plans" :key="routine.id" class="panel training-card">
