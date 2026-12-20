@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "capacitor:sync:after": "node scripts/android-icons.js"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^7.1.0",
