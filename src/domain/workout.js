@@ -259,3 +259,46 @@ export function completeWorkout(active, endedAt = Date.now()) {
     startedAt: active.startedAt, endedAt: Math.max(active.startedAt, endedAt), notes: '', exercises,
   }
 }
+
+// Progress is per occurrence in the routine, including warmups and extra sets.
+export function workoutPosition(active) {
+  let exerciseIndex = -1
+  let setIndex = -1
+  let completedSets = 0
+  let totalSets = 0
+  active.exercises.forEach((exercise, index) => {
+    exercise.sets.forEach((set, i) => {
+      totalSets++
+      if (set.done) completedSets++
+      else if (exerciseIndex === -1) {
+        exerciseIndex = index
+        setIndex = i
+      }
+    })
+  })
+  return { exerciseIndex, setIndex, completedSets, totalSets, finished: exerciseIndex === -1 }
+}
+
+export function exerciseStatus(exercise) {
+  if (exercise.sets.every(set => set.done)) return 'completado'
+  return exercise.sets.some(set => set.done) ? 'en curso' : 'pendiente'
+}
+
+export function restState(active, now) {
+  const remaining = active.restEndsAt == null ? 0 : Math.max(0, Math.ceil((active.restEndsAt - now) / 1000))
+  return { resting: remaining > 0, remaining }
+}
+
+// An explicit position also works after the set has been checked, during rest.
+export function nextUp(active, position = workoutPosition(active)) {
+  const { exerciseIndex, setIndex } = position
+  const exercise = active.exercises[exerciseIndex]
+  if (!exercise) return null
+  const next = exercise.sets.findIndex((set, i) => i > setIndex && !set.done)
+  if (next !== -1) {
+    const { weight, amount } = exercise.sets[next]
+    return { type: 'set', setIndex: next, weight, amount }
+  }
+  const following = active.exercises.find((item, i) => i > exerciseIndex && item.sets.some(set => !set.done))
+  return following ? { type: 'exercise', name: following.name } : null
+}

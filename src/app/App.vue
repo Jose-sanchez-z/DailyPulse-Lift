@@ -17,6 +17,7 @@ import { stagnationReport } from '../domain/progress.js'
 import {
   addSkillHolds, levelUpSkill, progressionAdvice, setSkillLevel,
 } from '../domain/calisthenics.js'
+import { beep } from '../platform/sound.js'
 import { feedback } from '../platform/feedback.js'
 import { cancelRestNotification, scheduleRestNotification } from '../platform/notifications.js'
 import { useAppState } from './useAppState.js'
@@ -141,7 +142,7 @@ async function syncRestNotification() {
   else await cancelRestNotification()
 }
 
-async function changeSet(exerciseId, setId, modify) {
+async function changeSet(exerciseId, setId, modify, clearRest = false) {
   let checked = false
   let pr = false
   const saved = await changeActive((workout, next) => {
@@ -149,7 +150,8 @@ async function changeSet(exerciseId, setId, modify) {
     const set = exercise?.sets.find(item => item.id === setId)
     if (!set) return false
     checked = modify(set)
-    if (checked) workout.restEndsAt = Date.now() + exercise.rest * 1000
+    if (clearRest) workout.restEndsAt = null
+    else if (checked) workout.restEndsAt = Date.now() + exercise.rest * 1000
     if (!set.done) return
     const bwList = next.settings?.bodyweight ?? []
     const { latest, records } = projectHistory(next.sessions, bwList)
@@ -177,11 +179,11 @@ function editSet(exerciseId, setId, key, value) {
   })
 }
 
-function toggleSet(exerciseId, setId) {
+function toggleSet(exerciseId, setId, clearRest = false) {
   return changeSet(exerciseId, setId, set => {
     set.done = !set.done
     return set.done
-  })
+  }, clearRest)
 }
 
 function applySuggestion(exerciseId) {
@@ -235,6 +237,7 @@ async function tick() {
   if (saved && expired) {
     cancelRestNotification()
     feedback('rest')
+    beep()
     restNotice.value = true
     clearTimeout(noticeTimer)
     noticeTimer = setTimeout(() => { restNotice.value = false }, 3500)
@@ -394,5 +397,5 @@ onUnmounted(() => {
       </button>
     </div>
   </nav>
-  <div v-if="active && restNotice" class="toast" role="status">Descanso terminado</div>
+  <div v-if="active && restNotice" class="toast" role="status" aria-live="polite">Descanso terminado</div>
 </template>
