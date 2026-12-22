@@ -1,3 +1,6 @@
+import { periods } from '../domain/habitSchedule.js'
+import { medals } from '../domain/habitStatistics.js'
+import { challenges } from './habitCatalog.js'
 import { dateKey } from '../domain/calendar.js'
 import { skillDefinitions } from '../domain/calisthenics.js'
 import { defaultMuscleGroup, modes, muscleGroups, setTypes } from '../domain/workout.js'
@@ -118,6 +121,29 @@ export function normalizeDraft(draft) {
   return { ...base, restEndsAt: draft.restEndsAt, alerts: [...draft.alerts], exercises }
 }
 
+function validRule(r) {
+  return object(r) && list(r.weekdays, n => integer(n, 0, 6)) &&
+    new Set(r.weekdays).size === r.weekdays.length && (r.once === '' || validDate(r.once)) &&
+    integer(r.weeklyTarget, 0, 7) && [r.once, r.weeklyTarget, r.weekdays.length].filter(Boolean).length <= 1 &&
+    finite(r.dailyTarget, 0, 99999) && string(r.unit, 20) && finite(r.step, 0.01, 99999)
+}
+
+function habitDetails(h) {
+  if (!validRule(h) || !validDate(h.start) || !periods.includes(h.period) ||
+    !string(h.color, 7) || !/^#[a-f0-9]{6}$/i.test(h.color) ||
+    !(h.reminder === '' || string(h.reminder, 5) && /^([01]\d|2[0-3]):[0-5]\d$/.test(h.reminder)) ||
+    !list(h.notes, n => object(n) && validDate(n.date) && string(n.text, 300)) || !unique(h.notes, 'date') ||
+    !list(h.focus, f => object(f) && validDate(f.date) && finite(f.seconds, 0, 86400000)) ||
+    !list(h.history, r => validRule(r) && validDate(r.until)) ||
+    h.history.some((r, i) => i && r.until <= h.history[i - 1].until)) invalid()
+  const c = h.challenge
+  if (c !== null && (!object(c) || !challenges.some(item => item.id === c.id) ||
+    !list(c.pauses, p => object(p) && validDate(p.from) &&
+      (p.until === '' || validDate(p.until) && p.until >= p.from)))) invalid()
+  const { start, weekdays, once, period, color, reminder, notes, focus, history, challenge } = h
+  return structuredClone({ start, weekdays, once, period, color, reminder, notes, focus, history, challenge })
+}
+
 function normalizeHabit(habit) {
   if (!object(habit)) invalid()
   const normalized = {
@@ -127,7 +153,7 @@ function normalizeHabit(habit) {
   }
   if (!validHabit(normalized)) invalid()
   return {
-    ...normalized,
+    ...normalized, ...habitDetails(habit),
     dates: [...normalized.dates],
     log: normalized.log.map(({ date, amount }) => ({ date, amount })),
   }
@@ -201,13 +227,13 @@ function normalizeMaxReps(entries) {
 }
 
 export function validateState(state) {
-  if (!object(state) || (state.version !== 1 && state.version !== CURRENT_VERSION)) {
+  if (!object(state) || ![1, 2, CURRENT_VERSION].includes(state.version)) {
     throw new Error('Esta versión del respaldo no es compatible.')
   }
   const migrated = migrateState(state)
   if (!integer(migrated.revision, 0, Number.MAX_SAFE_INTEGER - 1)) invalid()
   const habits = array(migrated.habits).map(normalizeHabit)
-  if (!unique(habits, 'id')) invalid()
+  if (!unique(habits, 'id') || !list(migrated.medals, id => typeof id === 'string' && Object.hasOwn(medals, id))) invalid()
   const routines = array(migrated.routines).map(normalizeRoutine)
   if (!unique(routines, 'id')) invalid()
   const sessions = array(migrated.sessions).map(normalizeSession)
@@ -220,6 +246,7 @@ export function validateState(state) {
   return {
     version: CURRENT_VERSION,
     revision: migrated.revision,
+    medals: [...new Set(migrated.medals)],
     habits,
     routines,
     sessions,

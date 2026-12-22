@@ -34,5 +34,5 @@ test('seeds once, saves concurrent changes in order and recovers an active worko
   assert.equal(projectHistory(restored.sessions).records.size, 1)
   await assert.rejects(updateState(state => { state.habits[0].dates.push('2026-02-31') }), /inválidos/)
   assert.deepEqual(await loadState(), saved)
-  assert.throws(() => decodeBackup(backup.replace('"version": 2', '"version": 99')), /versión/)
+  assert.throws(() => decodeBackup(backup.replace('"version": 3', '"version": 99')), /versión/)
 })

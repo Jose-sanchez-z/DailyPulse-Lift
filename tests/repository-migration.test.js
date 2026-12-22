@@ -18,13 +18,13 @@ const v1State = {
   active: null,
 }
 
-test('migrates stored v1 state to v2 when loading from IndexedDB and persists it', async () => {
+test('migrates stored v1 state to v3 when loading from IndexedDB and persists it', async () => {
   const database = localforage.createInstance({
     name: 'dailypulse', storeName: 'app', driver: localforage.INDEXEDDB,
   })
   await database.setItem('state', v1State)
   const loaded = await loadState()
-  assert.equal(loaded.version, 2)
+  assert.equal(loaded.version, 3)
   assert.equal(loaded.revision, 4)
   assert.deepEqual(loaded.habits[0].dates, ['2026-12-01'])
   assert.equal(loaded.habits[0].dailyTarget, 0)
@@ -34,6 +34,6 @@ test('migrates stored v1 state to v2 when loading from IndexedDB and persists it
   assert.deepEqual(loaded.maxReps, [])
 
   const stored = await database.getItem('state')
-  assert.equal(stored.version, 2)
+  assert.equal(stored.version, 3)
   assert.deepEqual(stored, loaded)
 })

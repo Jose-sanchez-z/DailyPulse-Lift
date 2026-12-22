@@ -1,3 +1,4 @@
+import { habitFields } from '../domain/habitSchedule.js'
 import { defaultSkills } from '../domain/calisthenics.js'
 import { id } from '../domain/workout.js'
 
@@ -15,14 +16,14 @@ export function makeExercise(name = '', mode = 'weight', target = 10, extra = {}
 
 export function makeHabit(name, icon, goal, extra = {}) {
   return {
-    id: id(), name, icon, goal, dates: [],
+    ...habitFields({}), id: id(), name, icon, goal, dates: [],
     weeklyTarget: 0, dailyTarget: 0, unit: '', step: 1, log: [], ...extra,
   }
 }
 
 export function createInitialState() {
   return {
-    version: 2,
+    version: 3, medals: [],
     revision: 0,
     habits: [
       makeHabit('Tomar agua', 'water', '2 litros al día'),

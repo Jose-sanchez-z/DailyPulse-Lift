@@ -31,9 +31,9 @@ const v1State = () => ({
   },
 })
 
-test('migrates v1 to v2 with defaults and keeps every existing datum', () => {
+test('migrates v1 to v3 with defaults and keeps every existing datum', () => {
   const migrated = migrateState(v1State())
-  assert.equal(migrated.version, 2)
+  assert.equal(migrated.version, 3)
   assert.equal(migrated.revision, 3)
   assert.deepEqual(migrated.habits[0].dates, ['2026-12-01'])
   assert.equal(migrated.habits[0].weeklyTarget, 0)
@@ -65,9 +65,9 @@ test('migrates v1 to v2 with defaults and keeps every existing datum', () => {
   assert.deepEqual(migrated.maxReps, [])
 })
 
-test('validateState accepts v1 backups and imports them as v2', () => {
+test('validateState accepts v1 backups and imports them as v3', () => {
   const validated = validateState(v1State())
-  assert.equal(validated.version, 2)
+  assert.equal(validated.version, 3)
   assert.equal(validated.habits[0].id, 'h1')
   assert.equal(validated.sessions[0].id, 's1')
   assert.equal(validated.active.id, 'a1')
@@ -93,9 +93,9 @@ test('validateState keeps new v2 fields and rejects unsupported versions', () =>
   state.maxReps = [{ id: 'm1', date: '2026-12-01', name: 'Dominadas', reps: 12 }]
   const validated = validateState(JSON.parse(JSON.stringify(state)))
   assert.deepEqual(validated, state)
-  assert.equal(validated.version, 2)
+  assert.equal(validated.version, 3)
   assert.deepEqual(validated.settings, state.settings)
   assert.deepEqual(validated.maxReps, state.maxReps)
-  assert.throws(() => validateState({ ...state, version: 3 }), /versión/)
+  assert.throws(() => validateState({ ...state, version: 4 }), /versión/)
   assert.throws(() => validateState({ ...state, version: 99 }), /versión/)
 })

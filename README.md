@@ -24,10 +24,21 @@ npx cap add android       # Solo la primera vez en cada checkout
 npx cap sync android
 cd android
 chmod +x gradlew
-./gradlew assembleDebug
+./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
 El workflow **Build Android APK** ejecuta las pruebas y genera un APK de depuración que GitHub Actions guarda como artefacto **DailyPulse-APK**. El archivo se genera en `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+El paso de sincronización instala el complemento Kotlin de `native/habits` mediante `scripts/integrate-android-habits.js`. Mantén los cambios nativos allí porque Capacitor vuelve a generar el directorio `android/` en CI.
+
+## Hábitos sin conexión
+
+- En **Hoy**, selecciona una fecha para registrar cantidades, completar hábitos y añadir notas. Vuelve con **Hoy**. La tarjeta de entrenamiento siempre muestra la rutina de la fecha actual.
+- En **Añadir hábito**, elige una plantilla o define una meta simple o cuantificable. Puedes programar días, una cuota semanal o una tarea puntual. Para editar hábitos que hoy no aparecen, entra en **Estadísticas y medallas**.
+- La semana comienza el lunes. Las cuotas semanales admiten cualquier combinación de días. El resumen diario cuenta los días completados y los que ya son imprescindibles para cumplir la cuota. Las rachas de estas metas se miden en semanas. Las tasas consideran el historial hasta hoy.
+- Cada reto avanza un día por fecha completada, con tres etapas de diez días. Pausarlo suspende el seguimiento y sus recordatorios. En **Enfocar**, la cuenta regresiva o el cronómetro pueden sumar tiempo a metas en segundos, minutos u horas.
+- En Android, activa el recordatorio en el editor. Android puede retrasar alarmas por ahorro de batería. **Marcar hecho** guarda la acción en el dispositivo incluso con la app cerrada. La aplicación la incorpora a IndexedDB al reanudarse.
+- Los respaldos v1 y v2 se migran a v3. Para hábitos antiguos sin fecha de creación se usa el primer registro conocido o el día de migración si no hay registros. Antes de cambiar de APK exporta un respaldo, ya que Android puede rechazar una actualización firmada con otra clave de depuración.
 
 ## Datos y comparaciones
 

@@ -1,7 +1,8 @@
+import { habitFields } from '../domain/habitSchedule.js'
 import { defaultSkills } from '../domain/calisthenics.js'
 import { defaultMuscleGroup } from '../domain/workout.js'
 
-export const CURRENT_VERSION = 2
+export const CURRENT_VERSION = 3
 
 const exerciseDefaults = exercise => ({
   ...exercise,
@@ -42,10 +43,10 @@ const habitDefaults = habit => ({
   log: habit.log ?? [],
 })
 
-export function migrateState(state) {
+function migrateLegacy(state) {
   if (!state || typeof state !== 'object' || state.version !== 1) return state
   return {
-    version: CURRENT_VERSION,
+    version: 2,
     revision: state.revision,
     habits: (state.habits ?? []).map(habitDefaults),
     routines: (state.routines ?? []).map(routine => ({
@@ -60,5 +61,14 @@ export function migrateState(state) {
     settings: { lastBackupAt: null, bodyweight: [] },
     skills: defaultSkills(),
     maxReps: [],
+  }
+}
+
+export function migrateState(state) {
+  const v2 = migrateLegacy(state)
+  if (v2?.version !== 2) return v2
+  return {
+    ...v2, version: CURRENT_VERSION, medals: [],
+    habits: v2.habits.map(h => ({ ...h, ...habitFields(h) })),
   }
 }

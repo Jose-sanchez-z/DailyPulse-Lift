@@ -12,7 +12,7 @@ import { dateKey } from '../domain/calendar.js'
 import {
   completeWorkout, createWorkout, evaluate, exerciseKey, id, latestBodyweight, newSet, projectHistory, usesLoad,
 } from '../domain/workout.js'
-import { addHabitAmount as addHabitAmountState, defaultHabitFields, toggleHabit as toggleHabitState } from '../domain/habits.js'
+import { useHabits } from './useHabits.js'
 import { stagnationReport } from '../domain/progress.js'
 import {
   addSkillHolds, levelUpSkill, progressionAdvice, setSkillLevel,
@@ -71,35 +71,7 @@ function openSession(sessionId, finished = false) {
   justFinished.value = finished
 }
 
-function toggleHabit(habitId, date) {
-  return save(next => {
-    const habit = next.habits.find(item => item.id === habitId)
-    if (!habit) return false
-    toggleHabitState(habit, date)
-  })
-}
-
-function addHabitAmount(habitId, date, delta) {
-  return save(next => {
-    const habit = next.habits.find(item => item.id === habitId)
-    if (!habit) return false
-    addHabitAmountState(habit, date, delta)
-  })
-}
-
-function saveHabit(habitId, changes) {
-  return save(next => {
-    if (!habitId) next.habits.push({ ...defaultHabitFields, ...changes, id: id(), dates: [], log: [] })
-    else {
-      const habit = next.habits.find(item => item.id === habitId)
-      if (habit) Object.assign(habit, changes)
-    }
-  })
-}
-
-function deleteHabit(habitId) {
-  return save(next => { next.habits = next.habits.filter(habit => habit.id !== habitId) })
-}
+const { saveHabit, act } = useHabits(state, save, calendar, error)
 
 function saveRoutine(routine) {
   return save(next => {
@@ -279,8 +251,8 @@ function saveNotes(sessionId, notes) {
 function importState(imported) {
   cancelRestNotification()
   return save(next => {
-    const { habits, routines, sessions, active, settings, skills, maxReps } = imported
-    Object.assign(next, { habits, routines, sessions, active, settings, skills, maxReps })
+    const { habits, medals, routines, sessions, active, settings, skills, maxReps } = imported
+    Object.assign(next, { habits, medals, routines, sessions, active, settings, skills, maxReps })
   })
 }
 
@@ -378,8 +350,8 @@ onUnmounted(() => {
         :save-notes="saveNotes" :just-finished="justFinished" :stagnation="stagnation" :level-advice="levelAdvice"
         :bodyweight="latestWeight" @close="navigate('progress')" />
       <TodayView v-else-if="tab === 'today'" :date="calendar" :habits="state.habits" :routines="state.routines"
-        :sessions="state.sessions" :save-habit="saveHabit" :delete-habit="deleteHabit" :add-amount="addHabitAmount"
-        @toggle="toggleHabit" @start="startWorkout" @routines="navigate('routines')" />
+        :sessions="state.sessions" :save-habit="saveHabit" :act="act" :medals="state.medals"
+        @start="startWorkout" @routines="navigate('routines')" />
       <RoutinesView v-else-if="tab === 'routines'" :routines="state.routines" :sessions="state.sessions"
         :save-routine="saveRoutine" :delete-routine="deleteRoutine" @start="startWorkout" />
       <CalisthenicsView v-else-if="tab === 'calisthenics'" :skills="state.skills" :max-reps="state.maxReps"
